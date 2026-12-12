@@ -1,12 +1,14 @@
 export const formatDate = (
   dateString: string,
   includeTime: boolean = true,
+  includeDay: boolean = false,
 ): string => {
   if (!dateString) return "";
 
   const date = new Date(dateString);
 
   const formattedDate = date.toLocaleDateString("id-ID", {
+    ...(includeDay && { weekday: "long" }),
     day: "numeric",
     month: "long",
     year: "numeric",

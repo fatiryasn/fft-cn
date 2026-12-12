@@ -34,7 +34,7 @@ const Page = () => {
   //edit mode
   const [isEditing, setIsEditing] = useState(false);
   const [formNote, setFormNote] = useState("");
-  const [formDate, setFormDate] = useState(""); 
+  const [formDate, setFormDate] = useState("");
   const [formTime, setFormTime] = useState("00:00");
   const [formUseSpecificTime, setFormUseSpecificTime] = useState(false);
   const [formCategoryId, setFormCategoryId] = useState<string | null>(null);
@@ -288,7 +288,7 @@ const Page = () => {
               {editErrors.note && <FieldError message={editErrors.note} />}
             </>
           ) : (
-            <p className="text-sm md:text-base text-gray-900 font-lexend">
+            <p className="text-sm md:text-base text-gray-900 font-lexend whitespace-pre-line break-words">
               {transaction.note || "-"}
             </p>
           )}
@@ -329,7 +329,7 @@ const Page = () => {
             </div>
           ) : (
             <p className="text-sm md:text-base text-gray-900 font-lexend">
-              {formatDate(transaction.transaction_date, false)}
+              {formatDate(transaction.transaction_date, false, true)}
               {transaction.transaction_time && (
                 <>
                   {" - "}
