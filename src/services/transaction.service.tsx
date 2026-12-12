@@ -69,6 +69,18 @@ async function resolveAccountFilterTxIds(
 
   return { txIds: [...new Set((data || []).map((e) => e.transaction_id))] };
 }
+function encodeCursor(date: string, time: string | null, id: string): string {
+  return `${date}|${time ?? ""}|${id}`;
+}
+function decodeCursor(cursor: string): {
+  date: string;
+  time: string | null;
+  id: string;
+} | null {
+  const [date, time, id, ...rest] = cursor.split("|");
+  if (rest.length > 0 || !date || !id) return null;
+  return { date, time: time === "" ? null : time, id };
+}
 
 //GET TRANSACTIONS
 export async function getTransactions(params: GetTransactionsParams) {
@@ -102,7 +114,7 @@ export async function getTransactions(params: GetTransactionsParams) {
         categories ( name ),
         transaction_entries ( signed_amount )
       `,
-      { count: "exact" },
+      { count: "planned" },
     )
     .eq("user_id", user.id)
     .order("transaction_date", { ascending: false });
@@ -215,13 +227,16 @@ export async function getTransactionsPeriodic(params: GetPeriodicParams) {
     .from("transactions")
     .select(
       `
-        id, purpose, note, transaction_date, transaction_date, transaction_time,
+        id, purpose, note, transaction_date, transaction_time,
+        created_at, updated_at,
         categories ( name ),
         transaction_entries ( signed_amount )
       `,
     )
     .eq("user_id", user.id)
-    .order("transaction_date", { ascending: false });
+    .order("transaction_date", { ascending: false })
+    .order("transaction_time", { ascending: false, nullsFirst: false })
+    .order("id", { ascending: false });
 
   if (search) {
     query = query.or(`note.ilike.%${search}%,code.ilike.%${search}%`);
@@ -231,12 +246,43 @@ export async function getTransactionsPeriodic(params: GetPeriodicParams) {
   if (dateFrom) query = query.gte("transaction_date", dateFrom);
   if (dateTo) query = query.lte("transaction_date", dateTo);
   if (txIds) query = query.in("id", txIds);
-  if (cursor) query = query.lt("transaction_date", cursor);
 
-  const { data, error } = await query.limit(limit);
+  if (cursor) {
+    const decoded = decodeCursor(cursor);
+    if (decoded) {
+      const { date, time, id } = decoded;
+      const branches: string[] = [
+        `transaction_date.lt.${date}`,
+      ];
+
+      if (time === null) {
+        branches.push(
+          `and(transaction_date.eq.${date},transaction_time.is.null,id.lt.${id})`,
+        );
+      } else {
+        branches.push(
+          `and(transaction_date.eq.${date},transaction_time.lt.${time})`,
+        );
+        branches.push(
+          `and(transaction_date.eq.${date},transaction_time.is.null)`,
+        );
+        branches.push(
+          `and(transaction_date.eq.${date},transaction_time.eq.${time},id.lt.${id})`,
+        );
+      }
+
+      query = query.or(branches.join(","));
+    }
+  }
+
+  const { data, error } = await query.limit(limit + 1);
   if (error) return { error: error.message };
 
-  const transactions: Transaction[] = (data || []).map((t: any) => ({
+  const rows = data ?? [];
+  const hasMore = rows.length > limit;
+  const page = hasMore ? rows.slice(0, limit) : rows;
+
+  const transactions: Transaction[] = page.map((t: any) => ({
     id: t.id,
     purpose: t.purpose,
     category_name: t.categories?.name ?? null,
@@ -251,59 +297,17 @@ export async function getTransactionsPeriodic(params: GetPeriodicParams) {
     updated_at: t.updated_at,
   }));
 
-  return {
-    transactions,
-    hasMore: (data?.length ?? 0) === limit,
-    nextCursor: data?.length ? data[data.length - 1].transaction_date : null,
-  };
-}
+  const last = page[page.length - 1];
+  const nextCursor =
+    hasMore && last
+      ? encodeCursor(
+          last.transaction_date,
+          last.transaction_time ?? null,
+          last.id,
+        )
+      : null;
 
-//CATEGORY PICKER
-export async function getCategoriesForPurpose(
-  purpose: "income" | "expense",
-  search?: string,
-) {
-  const supabase = await createClient();
-  const user = await requireUser();
-  if (!user) redirect("/login");
-
-  let query = supabase
-    .from("categories")
-    .select("id, name, description")
-    .eq("user_id", user.id)
-    .eq("type", purpose)
-    .order("name", { ascending: true })
-    .limit(10);
-
-  if (search) {
-    query = query.ilike("name", `%${search}%`);
-  }
-
-  const { data, error } = await query;
-  if (error) return { error: error.message };
-  return { categories: data ?? [] };
-}
-
-//ACCOUNT PICKER
-export async function getAccountsForPicker(search?: string) {
-  const supabase = await createClient();
-  const user = await requireUser();
-  if (!user) redirect("/login");
-
-  let query = supabase
-    .from("accounts_with_balance")
-    .select("id, name, type, current_balance")
-    .eq("user_id", user.id)
-    .order("name", { ascending: true })
-    .limit(10);
-
-  if (search) {
-    query = query.ilike("name", `%${search}%`);
-  }
-
-  const { data, error } = await query;
-  if (error) return { error: error.message };
-  return { accounts: data ?? [] };
+  return { transactions, hasMore, nextCursor };
 }
 
 //CREATE TRANSACTION
@@ -661,6 +665,52 @@ export async function getAllAccountsForFilter() {
     .eq("user_id", user.id)
     .order("name", { ascending: true });
 
+  if (error) return { error: error.message };
+  return { accounts: data ?? [] };
+}
+
+//HELPER for picker
+export async function getCategoriesForPurpose(
+  purpose: "income" | "expense",
+  search?: string,
+) {
+  const supabase = await createClient();
+  const user = await requireUser();
+  if (!user) redirect("/login");
+
+  let query = supabase
+    .from("categories")
+    .select("id, name, description")
+    .eq("user_id", user.id)
+    .eq("type", purpose)
+    .order("name", { ascending: true })
+    .limit(10);
+
+  if (search) {
+    query = query.ilike("name", `%${search}%`);
+  }
+
+  const { data, error } = await query;
+  if (error) return { error: error.message };
+  return { categories: data ?? [] };
+}
+export async function getAccountsForPicker(search?: string) {
+  const supabase = await createClient();
+  const user = await requireUser();
+  if (!user) redirect("/login");
+
+  let query = supabase
+    .from("accounts_with_balance")
+    .select("id, name, type, current_balance")
+    .eq("user_id", user.id)
+    .order("name", { ascending: true })
+    .limit(10);
+
+  if (search) {
+    query = query.ilike("name", `%${search}%`);
+  }
+
+  const { data, error } = await query;
   if (error) return { error: error.message };
   return { accounts: data ?? [] };
 }

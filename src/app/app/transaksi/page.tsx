@@ -164,7 +164,14 @@ const Page = () => {
     });
     return Object.keys(groupsMap)
       .sort((a, b) => new Date(b).getTime() - new Date(a).getTime())
-      .map((date) => ({ date, transactions: groupsMap[date] }));
+      .map((date) => ({
+        date,
+        transactions: groupsMap[date],
+        dailyNet: groupsMap[date].reduce(
+          (sum, tx) => sum + (tx.amount ?? 0),
+          0,
+        ),
+      }));
   }, [allTransactions]);
 
   //FETCH SUMMARY
@@ -323,8 +330,7 @@ const Page = () => {
   }, [fetchSummary]);
   useEffect(() => {
     if (!screenReady || isMobile || mode !== "table") return;
-      fetchTableData();
-
+    fetchTableData();
   }, [fetchTableData, mode, screenReady, isMobile]);
   useEffect(() => {
     if (!screenReady || mode !== "periodic") return;
@@ -336,7 +342,6 @@ const Page = () => {
 
     fetchPeriodic(true);
   }, [mode, debouncedSearch, debouncedFilters, fetchPeriodic, screenReady]);
-
   useEffect(() => {
     const timer = setTimeout(() => {
       setDebouncedSearch(search);
@@ -506,7 +511,7 @@ const Page = () => {
       ) : (
         /* Periodic Mode */
         <div className="space-y-6">
-          {groupedByDate.map(({ date, transactions }) => (
+          {groupedByDate.map(({ date, transactions, dailyNet }) => (
             <div
               key={date}
               className="bg-surface border border-gray-200 shadow rounded-xl overflow-hidden"
@@ -521,6 +526,7 @@ const Page = () => {
                   })}
                 </h3>
               </div>
+
               <div className="divide-y divide-gray-100">
                 {transactions.map((t) => (
                   <div
@@ -566,6 +572,25 @@ const Page = () => {
                   </div>
                 ))}
               </div>
+
+              <div className="flex items-center justify-end bg-gray-100/80 py-2 px-3 gap-2 flex-shrink-0">
+                <span className="text-[10px] md:text-xs text-gray-500">
+                  Net:
+                </span>
+                <span
+                  className={`font-semibold text-xs md:text-sm ${
+                    dailyNet > 0
+                      ? "text-green-600"
+                      : dailyNet < 0
+                        ? "text-red-600"
+                        : "text-gray-400"
+                  }`}
+                >
+                  {dailyNet === 0
+                    ? "Seimbang"
+                    : `${dailyNet > 0 ? "+" : "-"}${formatRupiah(Math.abs(dailyNet))}`}
+                </span>
+              </div>
             </div>
           ))}
 
@@ -599,6 +624,6 @@ const Page = () => {
       />
     </div>
   );
-};
+};;
 
 export default Page;

@@ -3,9 +3,9 @@
 import { useEffect, useMemo, useState } from "react";
 import { FaTimes } from "react-icons/fa";
 import {
-  getAllAccountsForFilter,
-  getAllCategoriesForFilter,
-} from "@/services/transaction.service";
+  getFilterCategories,
+  getFilterAccounts,
+} from "@/lib/utils/filter-options-cache.util";
 import { purposeLabels } from "@/lib/utils/transaction.util";
 import Spinner from "@/components/shared/Spinner";
 import {
@@ -63,7 +63,7 @@ export default function TransactionFilterModal({
     setLoading(true);
     setError(null);
 
-    Promise.all([getAllCategoriesForFilter(), getAllAccountsForFilter()])
+    Promise.all([getFilterCategories(), getFilterAccounts()])
       .then(([catRes, accRes]) => {
         if (cancelled) return;
         if ("error" in catRes)
