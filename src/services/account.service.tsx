@@ -1,75 +1,46 @@
 "use server";
 
-import { createClient } from "@/lib/supabase/server";
 import { redirect } from "next/navigation";
 import { requireUser } from "./auth.service";
-
-//interfaces
-export interface Account {
-  id: string;
-  user_id: string;
-  name: string;
-  type: "cash" | "cashless";
-  initial_balance: number;
-  current_balance: number;
-  created_at: string;
-  updated_at?: string;
-}
-interface CreateAccountInput {
-  name: string;
-  type: "cash" | "cashless";
-  initial_balance: number;
-}
-interface GetAccountsParams {
-  search?: string;
-  type?: string;
-  page?: number;
-  itemsPerPage?: number;
-}
-interface UpdateAccountInput {
-  name?: string;
-  type?: "cash" | "cashless";
-}
+import { createClient } from "@/lib/supabase/server";
+import {
+  getFirstError,
+  validateCreateAccount,
+  validateUpdateAccount,
+} from "@/lib/validations/account.validation";
+import type {
+  Account,
+  CreateAccountInput,
+  GetAccountParams,
+  UpdateAccountInput,
+} from "@/lib/types/account.type";
 
 //CREATE ACCOUNTS
 export async function createAccount(input: CreateAccountInput) {
   const supabase = await createClient();
 
   const user = await requireUser();
-  if (!user) {
-    redirect("/login");
+  if (!user) redirect("/login");
+
+  const { valid, errors } = validateCreateAccount(input);
+  if (!valid) {
+    return { error: getFirstError(errors) };
   }
 
-  const { name, type, initial_balance } = input;
-
-  //validate
-  if (!name || name.length < 3 || name.length > 100) {
-    return { error: "Nama akun harus 3-100 karakter" };
-  }
-  if (type !== "cash" && type !== "cashless") {
-    return { error: "Tipe akun tidak valid" };
-  }
-  if (typeof initial_balance !== "number" || isNaN(initial_balance)) {
-    return { error: "Saldo awal tidak valid" };
-  }
-
-  //insert
   const { error } = await supabase.from("accounts").insert({
-    name,
-    type,
-    initial_balance,
+    name: input.name.trim(),
+    type: input.type,
+    initial_balance: input.initial_balance,
     user_id: user.id,
   });
 
-  if (error) {
-    return { error: error.message };
-  }
+  if (error) return { error: error.message };
 
-  return { success: true, name };
+  return { success: true, name: input.name.trim() };
 }
 
 //GET ACCOUNTS
-export async function getAccounts(params: GetAccountsParams) {
+export async function getAccounts(params: GetAccountParams) {
   const supabase = await createClient();
   const user = await requireUser();
   if (!user) redirect("/login");
@@ -100,7 +71,9 @@ export async function getAccounts(params: GetAccountsParams) {
 //GET SUMMARY
 export async function getAccountSummary() {
   const supabase = await createClient();
-  const { data: { user } } = await supabase.auth.getUser();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
   if (!user) redirect("/login");
 
   const [cashResult, cashlessResult] = await Promise.all([
@@ -129,7 +102,7 @@ export async function getAccountById(id: string) {
   if (!user) redirect("/login");
 
   const { data, error } = await supabase
-    .from("accounts_with_balance") 
+    .from("accounts_with_balance")
     .select("*")
     .eq("id", id)
     .eq("user_id", user.id)
@@ -145,16 +118,14 @@ export async function updateAccount(id: string, input: UpdateAccountInput) {
   const user = await requireUser();
   if (!user) redirect("/login");
 
-  if (input.name !== undefined && (input.name.length < 3 || input.name.length > 100)) {
-    return { error: "Nama akun harus 3-100 karakter" };
-  }
-  if (input.type !== undefined && input.type !== "cash" && input.type !== "cashless") {
-    return { error: "Tipe akun tidak valid" };
+  const { valid, errors } = validateUpdateAccount(input);
+  if (!valid) {
+    return { error: getFirstError(errors) };
   }
 
   const { error } = await supabase
     .from("accounts")
-    .update({ ...input })
+    .update({ ...input, ...(input.name ? { name: input.name.trim() } : {}) })
     .eq("id", id)
     .eq("user_id", user.id);
 
@@ -177,8 +148,7 @@ export async function deleteAccount(id: string) {
   if (error) {
     if (error.code === "23503") {
       return {
-        error:
-          "Akun tidak bisa dihapus karena masih digunakan di transaksi.",
+        error: "Akun tidak bisa dihapus karena masih digunakan di transaksi.",
       };
     }
     return { error: error.message };

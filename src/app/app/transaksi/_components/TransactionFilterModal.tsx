@@ -12,7 +12,7 @@ import {
   DEFAULT_TRANSACTION_FILTERS,
   TransactionPurposeFilter,
   type TransactionFilters,
-} from "@/types/transaction";
+} from "@/lib/types/transaction.type"
 
 //INTERFACES
 interface Category {

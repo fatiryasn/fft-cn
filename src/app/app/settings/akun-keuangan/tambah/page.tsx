@@ -13,62 +13,55 @@ import { enqueueSnackbar } from "notistack";
 import { createAccount } from "@/services/account.service";
 import Spinner from "@/components/shared/Spinner";
 import FieldError from "@/components/shared/FieldError";
+import { validateCreateAccount } from "@/lib/validations/account.validation";
+import type { AccountFormErrors, AccountType } from "@/lib/types/account.type";
 
 const TambahAkunPage = () => {
   const router = useRouter();
-  const [namaAkun, setNamaAkun] = useState("");
-  const [tipeAkun, setTipeAkun] = useState<"cash" | "cashless" | null>(null);
-  const [saldoAwal, setSaldoAwal] = useState<number | string>("0");
-  const [errors, setErrors] = useState<{
-    namaAkun?: string;
-    tipeAkun?: string;
-  }>({});
+  const [name, setName] = useState("");
+  const [type, setType] = useState<AccountType | null>(null);
+  const [initialBalance, setInitialBalance] = useState<number | string>("0");
+  const [errors, setErrors] = useState<AccountFormErrors>({});
   const [isPending, startTransition] = useTransition();
 
-  //clear
   const handleClear = () => {
-    setNamaAkun("");
-    setTipeAkun(null);
-    setSaldoAwal("0");
+    setName("");
+    setType(null);
+    setInitialBalance("0");
     setErrors({});
   };
 
-  //handle submit
+  //submit
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    const newErrors: typeof errors = {};
 
-    if (
-      !namaAkun.trim() ||
-      namaAkun.trim().length < 3 ||
-      namaAkun.trim().length > 100
-    ) {
-      newErrors.namaAkun = "Nama akun harus 3 - 100 karakter";
-    }
-    if (!tipeAkun) {
-      newErrors.tipeAkun = "Pilih tipe akun";
-    }
+    const { valid, errors: newErrors } = validateCreateAccount({
+      name,
+      type,
+      initial_balance: initialBalance,
+    });
 
     setErrors(newErrors);
+    if (!valid) return;
 
-    if (Object.keys(newErrors).length === 0) {
-      startTransition(async () => {
-        const result = await createAccount({
-          name: namaAkun.trim(),
-          type: tipeAkun!,
-          initial_balance:
-            typeof saldoAwal === "string" ? parseFloat(saldoAwal) : saldoAwal,
-        });
-
-        if (result && result.error) {
-          enqueueSnackbar(result.error, { variant: "error" });
-          return;
-        }
-
-        enqueueSnackbar("Akun berhasil ditambahkan", { variant: "success" });
-        router.push("/app/settings/akun-keuangan");
+    startTransition(async () => {
+      const result = await createAccount({
+        name: name.trim(),
+        type: type!,
+        initial_balance:
+          typeof initialBalance === "string"
+            ? parseFloat(initialBalance)
+            : initialBalance,
       });
-    }
+
+      if (result && result.error) {
+        enqueueSnackbar(result.error, { variant: "error" });
+        return;
+      }
+
+      enqueueSnackbar("Akun berhasil ditambahkan", { variant: "success" });
+      router.push("/app/settings/akun-keuangan");
+    });
   };
 
   return (
@@ -77,24 +70,22 @@ const TambahAkunPage = () => {
         {/* NAME */}
         <div>
           <label
-            htmlFor="namaAkun"
+            htmlFor="name"
             className="block text-xs md:text-sm font-medium text-gray-700 mb-1 md:mb-2"
           >
             Nama Akun
           </label>
           <input
-            id="namaAkun"
+            id="name"
             type="text"
-            value={namaAkun}
-            onChange={(e) => setNamaAkun(e.target.value)}
+            value={name}
+            onChange={(e) => setName(e.target.value)}
             placeholder="Contoh: Dompet"
             minLength={3}
             maxLength={100}
-            className={`w-full px-3 md:px-5 py-2 md:py-3 border rounded-lg shadow focus:outline-none transition text-sm md:text-base border-gray-200`}
+            className="w-full px-3 md:px-5 py-2 md:py-3 border rounded-lg shadow focus:outline-none transition text-sm md:text-base border-gray-200"
           />
-          {errors.namaAkun && (
-            <FieldError message={errors.namaAkun} className="pt-1" />
-          )}
+          {errors.name && <FieldError message={errors.name} className="pt-1" />}
         </div>
 
         {/* TYPE */}
@@ -105,16 +96,16 @@ const TambahAkunPage = () => {
           <div className="flex gap-2 sm:gap-3">
             <button
               type="button"
-              onClick={() => setTipeAkun("cash")}
+              onClick={() => setType("cash")}
               className={`relative flex items-center justify-center gap-2 flex-1 px-3 sm:px-5 py-2 sm:py-3 rounded-lg shadow border text-xs sm:text-sm font-medium transition ${
-                tipeAkun === "cash"
+                type === "cash"
                   ? "bg-secondary border-secondary/50 text-gray-50 font-semibold"
                   : "border-gray-200 text-gray-600 hover:bg-secondary/15"
               }`}
             >
               <FaCheckCircle
                 className={`absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 sm:w-5 sm:h-5 transition-opacity ${
-                  tipeAkun === "cash" ? "opacity-100" : "opacity-0"
+                  type === "cash" ? "opacity-100" : "opacity-0"
                 }`}
               />
               <FaMoneyBillWave className="text-xs sm:text-base" />
@@ -122,50 +113,49 @@ const TambahAkunPage = () => {
             </button>
             <button
               type="button"
-              onClick={() => setTipeAkun("cashless")}
+              onClick={() => setType("cashless")}
               className={`relative flex items-center justify-center gap-2 flex-1 px-3 sm:px-5 py-2 sm:py-3 rounded-lg shadow border text-xs sm:text-sm font-medium transition ${
-                tipeAkun === "cashless"
+                type === "cashless"
                   ? "bg-secondary border-secondary/50 text-gray-50 font-semibold"
                   : "border-gray-200 text-gray-600 hover:bg-secondary/15"
               }`}
             >
               <FaCheckCircle
                 className={`absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 sm:w-5 sm:h-5 transition-opacity ${
-                  tipeAkun === "cashless" ? "opacity-100" : "opacity-0"
+                  type === "cashless" ? "opacity-100" : "opacity-0"
                 }`}
               />
               <FaWallet className="text-xs sm:text-base" />
               Cashless
             </button>
           </div>
-          {errors.tipeAkun && (
-            <FieldError message={errors.tipeAkun} className="pt-1" />
-          )}
+          {errors.type && <FieldError message={errors.type} className="pt-1" />}
         </div>
 
         {/* INIT BALANCE */}
         <div>
           <label
-            htmlFor="saldoAwal"
+            htmlFor="initialBalance"
             className="block text-xs md:text-sm font-medium text-gray-800 mb-1 md:mb-2"
           >
             Saldo Awal
           </label>
           <CurrencyInput
-            id="saldoAwal"
-            name="saldoAwal"
+            id="initialBalance"
+            name="initialBalance"
             placeholder="Rp 0,00"
-            value={saldoAwal}
+            value={initialBalance}
             decimalsLimit={2}
             decimalSeparator=","
             groupSeparator="."
             allowNegativeValue={true}
             prefix="Rp "
-            onValueChange={(value) => {
-              setSaldoAwal(value || "0");
-            }}
+            onValueChange={(value) => setInitialBalance(value || "0")}
             className="w-full px-3 md:px-5 py-2 md:py-3 border border-gray-200 rounded-lg shadow focus:outline-none transition text-sm md:text-base"
           />
+          {errors.initial_balance && (
+            <FieldError message={errors.initial_balance} className="pt-1" />
+          )}
           <p className="mt-1 text-xs text-gray-600">
             Masukkan saldo awal akun (bisa negatif atau nol)
           </p>

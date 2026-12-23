@@ -17,11 +17,18 @@ import {
   getAccountById,
   updateAccount,
   deleteAccount,
-  type Account,
 } from "@/services/account.service";
 import Spinner from "@/components/shared/Spinner";
 import { getAccountTypeBadge } from "@/lib/utils/account.util";
+import {
+  validateUpdateAccount,
+} from "@/lib/validations/account.validation";
 import { formatDate, formatRupiah } from "@/lib/utils/common.util";
+import type {
+  Account,
+  AccountFormErrors,
+  AccountType,
+} from "@/lib/types/account.type";
 import { useTitle } from "@/context/TitleContext";
 import LoadingState from "@/components/shared/LoadingState";
 import FieldError from "@/components/shared/FieldError";
@@ -31,30 +38,26 @@ const AkunDetailPage = () => {
   const router = useRouter();
   const { setTitle } = useTitle();
 
-  // Data state
+  //STATES
   const [account, setAccount] = useState<Account | null>(null);
   const [loading, setLoading] = useState(true);
   const [fetchError, setFetchError] = useState<string | null>(null);
 
-  // Edit mode
   const [isEditing, setIsEditing] = useState(false);
   const [formName, setFormName] = useState("");
-  const [formType, setFormType] = useState<"cash" | "cashless">("cash");
-  const [editErrors, setEditErrors] = useState<{
-    name?: string;
-    type?: string;
-  }>({});
+  const [formType, setFormType] = useState<AccountType>("cash");
+  const [editErrors, setEditErrors] = useState<AccountFormErrors>({});
 
   const [isSaving, startSaving] = useTransition();
   const [isDeleting, startDeleting] = useTransition();
 
-  // Detect changes
+  //DETECT CHANGES
   const hasChanges = useCallback(() => {
     if (!account) return false;
     return formName !== account.name || formType !== account.type;
   }, [formName, formType, account]);
 
-  // Fetch account by id
+  //get account by id
   useEffect(() => {
     const fetchData = async () => {
       setLoading(true);
@@ -76,7 +79,7 @@ const AkunDetailPage = () => {
     };
   }, [id, setTitle]);
 
-  // Enter edit mode
+  //edit mode
   const handleEdit = () => {
     if (account) {
       setFormName(account.name);
@@ -86,7 +89,7 @@ const AkunDetailPage = () => {
     }
   };
 
-  // Cancel edit
+  //cancel edit
   const handleCancel = () => {
     setIsEditing(false);
     setEditErrors({});
@@ -96,18 +99,15 @@ const AkunDetailPage = () => {
     }
   };
 
-  // Save changes
+  //save
   const handleSave = () => {
-    const newErrors: typeof editErrors = {};
-    if (
-      !formName.trim() ||
-      formName.trim().length < 3 ||
-      formName.trim().length > 100
-    ) {
-      newErrors.name = "Nama akun harus 3-100 karakter";
-    }
-    setEditErrors(newErrors);
-    if (Object.keys(newErrors).length > 0) return;
+    const { valid, errors } = validateUpdateAccount({
+      name: formName,
+      type: formType,
+    });
+
+    setEditErrors(errors);
+    if (!valid) return;
 
     startSaving(async () => {
       const result = await updateAccount(id, {
@@ -135,7 +135,7 @@ const AkunDetailPage = () => {
     });
   };
 
-  // Delete handler
+  //delete
   const handleDelete = () => {
     Swal.fire({
       title: "Hapus akun?",
@@ -201,9 +201,13 @@ const AkunDetailPage = () => {
                 onChange={(e) => setFormName(e.target.value)}
                 minLength={3}
                 maxLength={100}
-                className={`w-full px-3 md:px-4 py-2 border shadow rounded-lg focus:outline-none text-sm md:text-base border-gray-200`}
+                className={`w-full px-3 md:px-4 py-2 border shadow rounded-lg focus:outline-none text-sm md:text-base ${
+                  editErrors.name ? "border-red-400" : "border-gray-200"
+                }`}
               />
-              {editErrors.name && <FieldError message={editErrors.name} className="pt-1" />}
+              {editErrors.name && (
+                <FieldError message={editErrors.name} className="pt-1" />
+              )}
             </>
           ) : (
             <p className="text-base md:text-lg font-semibold text-gray-900 font-lexend">
@@ -218,42 +222,47 @@ const AkunDetailPage = () => {
             Tipe Akun
           </span>
           {isEditing ? (
-            <div className="flex gap-2 sm:gap-3">
-              <button
-                type="button"
-                onClick={() => setFormType("cash")}
-                className={`relative flex items-center justify-center gap-2 flex-1 px-3 sm:px-4 py-2 rounded-lg border shadow text-xs sm:text-sm font-medium transition ${
-                  formType === "cash"
-                    ? "bg-secondary text-white border-secondary"
-                    : "border-gray-200 text-gray-600 hover:bg-gray-50"
-                }`}
-              >
-                <FaCheckCircle
-                  className={`absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 ${
-                    formType === "cash" ? "opacity-100" : "opacity-0"
+            <>
+              <div className="flex gap-2 sm:gap-3">
+                <button
+                  type="button"
+                  onClick={() => setFormType("cash")}
+                  className={`relative flex items-center justify-center gap-2 flex-1 px-3 sm:px-4 py-2 rounded-lg border shadow text-xs sm:text-sm font-medium transition ${
+                    formType === "cash"
+                      ? "bg-secondary text-white border-secondary"
+                      : "border-gray-200 text-gray-600 hover:bg-gray-50"
                   }`}
-                />
-                <FaMoneyBillWave className="text-xs sm:text-base" />
-                Cash
-              </button>
-              <button
-                type="button"
-                onClick={() => setFormType("cashless")}
-                className={`relative flex items-center justify-center gap-2 flex-1 px-3 sm:px-4 py-2 rounded-lg border text-xs sm:text-sm font-medium transition ${
-                  formType === "cashless"
-                    ? "bg-secondary text-white border-secondary"
-                    : "border-gray-200 text-gray-600 hover:bg-gray-50"
-                }`}
-              >
-                <FaCheckCircle
-                  className={`absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 ${
-                    formType === "cashless" ? "opacity-100" : "opacity-0"
+                >
+                  <FaCheckCircle
+                    className={`absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 ${
+                      formType === "cash" ? "opacity-100" : "opacity-0"
+                    }`}
+                  />
+                  <FaMoneyBillWave className="text-xs sm:text-base" />
+                  Cash
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setFormType("cashless")}
+                  className={`relative flex items-center justify-center gap-2 flex-1 px-3 sm:px-4 py-2 rounded-lg border text-xs sm:text-sm font-medium transition ${
+                    formType === "cashless"
+                      ? "bg-secondary text-white border-secondary"
+                      : "border-gray-200 text-gray-600 hover:bg-gray-50"
                   }`}
-                />
-                <FaWallet className="text-xs sm:text-base" />
-                Cashless
-              </button>
-            </div>
+                >
+                  <FaCheckCircle
+                    className={`absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 ${
+                      formType === "cashless" ? "opacity-100" : "opacity-0"
+                    }`}
+                  />
+                  <FaWallet className="text-xs sm:text-base" />
+                  Cashless
+                </button>
+              </div>
+              {editErrors.type && (
+                <FieldError message={editErrors.type} className="pt-1" />
+              )}
+            </>
           ) : (
             <div className="inline-block">
               {getAccountTypeBadge(account.type, "text-xs md:text-sm")}

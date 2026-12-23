@@ -4,54 +4,17 @@ import { createClient } from "@/lib/supabase/server";
 import { redirect } from "next/navigation";
 import { requireUser } from "./auth.service";
 import type {
-  TransactionPurpose,
-  TransactionPurposeFilter,
   Transaction,
-} from "@/types/transaction";
-
-//INTERFACES
-export type GetTransactionsParams = {
-  search?: string;
-  purpose?: TransactionPurpose;
-  page?: number;
-  itemsPerPage?: number;
-  categoryIds?: string[];
-  accountIds?: string[];
-  dateFrom?: string | null;
-  dateTo?: string | null;
-};
-
-export type GetPeriodicParams = {
-  search?: string;
-  purpose?: TransactionPurposeFilter;
-  limit?: number;
-  cursor?: string;
-  categoryIds?: string[];
-  accountIds?: string[];
-  dateFrom?: string | null;
-  dateTo?: string | null;
-};
-
-interface TransactionEntryInput {
-  account_id: string;
-  amount: number;
-}
-interface CreateTransactionInput {
-  purpose: "income" | "expense" | "account_transfer";
-  category_id?: string | null;
-  note?: string;
-  transaction_date: string;
-  transaction_time?: string | null;
-  entries: TransactionEntryInput[];
-  attachments?: File[];
-}
-
-interface UpdateTransactionInput {
-  note?: string;
-  transaction_date?: string;
-  transaction_time?: string | null;
-  category_id?: string | null;
-}
+  CreateTransactionInput,
+  UpdateTransactionInput,
+  GetTransactionsParams,
+  GetPeriodicParams,
+} from "@/lib/types/transaction.type";
+import {
+  validateCreateTransaction,
+  validateUpdateTransaction,
+  getFirstTransactionError,
+} from "@/lib/validations/transaction.validation";
 
 //HELPER
 async function resolveAccountFilterTxIds(
@@ -110,7 +73,7 @@ export async function getTransactions(params: GetTransactionsParams) {
     .from("transactions")
     .select(
       `
-        id, code, purpose, note, transaction_date, transaction_time, created_at, updated_at,
+        id, user_id, code, purpose, note, transaction_date, transaction_time, created_at, updated_at,
         categories ( name ),
         transaction_entries ( signed_amount )
       `,
@@ -136,6 +99,7 @@ export async function getTransactions(params: GetTransactionsParams) {
 
   const transactions: Transaction[] = (data || []).map((t: any) => ({
     id: t.id,
+    user_id: t.user_id,
     code: t.code,
     purpose: t.purpose,
     category_name: t.categories?.name ?? null,
@@ -159,13 +123,13 @@ export async function getTransactionSummary() {
   const user = await requireUser();
   if (!user) redirect("/login");
 
-  // Using a subquery to compute amount per transaction
+  //subquery
   const { data, error } = await supabase.rpc("get_transaction_summary", {
     user_id_param: user.id,
   });
 
+  //manual query (fallback)
   if (error) {
-    // fallback manual query
     const { data: t } = await supabase
       .from("transactions")
       .select(`purpose, transaction_entries ( signed_amount )`)
@@ -178,7 +142,7 @@ export async function getTransactionSummary() {
           (s: number, e: any) => s + (e.signed_amount || 0),
           0,
         );
-        return sum + Math.abs(amt); // all incomes should be positive
+        return sum + Math.abs(amt);
       }, 0);
 
     const expense = (t || [])
@@ -188,7 +152,7 @@ export async function getTransactionSummary() {
           (s: number, e: any) => s + (e.signed_amount || 0),
           0,
         );
-        return sum + Math.abs(amt); // expenses are negative, take absolute
+        return sum + Math.abs(amt);
       }, 0);
 
     return { totalIncome: income, totalExpense: expense };
@@ -227,7 +191,7 @@ export async function getTransactionsPeriodic(params: GetPeriodicParams) {
     .from("transactions")
     .select(
       `
-        id, purpose, note, transaction_date, transaction_time,
+        id, user_id, purpose, note, transaction_date, transaction_time,
         created_at, updated_at,
         categories ( name ),
         transaction_entries ( signed_amount )
@@ -251,9 +215,7 @@ export async function getTransactionsPeriodic(params: GetPeriodicParams) {
     const decoded = decodeCursor(cursor);
     if (decoded) {
       const { date, time, id } = decoded;
-      const branches: string[] = [
-        `transaction_date.lt.${date}`,
-      ];
+      const branches: string[] = [`transaction_date.lt.${date}`];
 
       if (time === null) {
         branches.push(
@@ -284,6 +246,7 @@ export async function getTransactionsPeriodic(params: GetPeriodicParams) {
 
   const transactions: Transaction[] = page.map((t: any) => ({
     id: t.id,
+    user_id: t.user_id,
     purpose: t.purpose,
     category_name: t.categories?.name ?? null,
     note: t.note,
@@ -316,6 +279,11 @@ export async function createTransaction(input: CreateTransactionInput) {
   const user = await requireUser();
   if (!user) redirect("/login");
 
+  const result = validateCreateTransaction(input);
+  if (!result.valid) {
+    return { error: getFirstTransactionError(result.errors) };
+  }
+
   const {
     purpose,
     category_id,
@@ -324,82 +292,8 @@ export async function createTransaction(input: CreateTransactionInput) {
     transaction_time,
     entries,
     attachments,
-  } = input;
+  } = result.data;
 
-  //validate
-  // validate purpose
-  if (
-    !purpose ||
-    !["income", "expense", "account_transfer"].includes(purpose)
-  ) {
-    return { error: "Tipe transaksi tidak valid" };
-  }
-  // validate note length
-  if (note && note.length > 300) {
-    return { error: "Keterangan maksimal 300 karakter" };
-  }
-  // validate date
-  if (!transaction_date || !/^\d{4}-\d{2}-\d{2}$/.test(transaction_date)) {
-    return { error: "Format tanggal tidak valid" };
-  }
-  if (isNaN(Date.parse(transaction_date))) {
-    return { error: "Tanggal transaksi tidak valid" };
-  }
-  // validate time
-  if (
-    transaction_time !== undefined &&
-    transaction_time !== null &&
-    !/^\d{2}:\d{2}(:\d{2})?$/.test(transaction_time)
-  ) {
-    return { error: "Format waktu tidak valid" };
-  }
-  //validate entries is an array
-  if (!Array.isArray(entries) || entries.length === 0) {
-    return { error: "Minimal satu akun harus diisi" };
-  }
-  //validate each entry amount
-  for (const entry of entries) {
-    if (!entry.account_id) {
-      return { error: "Akun harus dipilih" };
-    }
-    if (
-      typeof entry.amount !== "number" ||
-      isNaN(entry.amount) ||
-      entry.amount <= 0
-    ) {
-      return { error: "Nominal harus lebih dari 0" };
-    }
-  }
-  if (purpose === "account_transfer") {
-    //exactly two entries
-    if (entries.length !== 2) {
-      return { error: "Relokasi membutuhkan akun sumber dan tujuan" };
-    }
-    //source and destination must be different
-    if (entries[0].account_id === entries[1].account_id) {
-      return { error: "Akun sumber dan tujuan harus berbeda" };
-    }
-    // category not allowed
-    if (category_id) {
-      return { error: "Relokasi tidak memerlukan kategori" };
-    }
-  } else {
-    // income/expense
-    if (entries.length === 0) {
-      return { error: "Minimal satu akun harus diisi" };
-    }
-    //prevent duplicate account IDs in the same transaction
-    const accountIds = entries.map((e) => e.account_id);
-    if (new Set(accountIds).size !== accountIds.length) {
-      return { error: "Akun tidak boleh duplikat dalam satu transaksi" };
-    }
-    //category is required
-    if (!category_id) {
-      return { error: "Kategori harus dipilih" };
-    }
-  }
-
-  //signed entries
   const signedEntries = entries.map((e, index) => ({
     account_id: e.account_id,
     signed_amount:
@@ -416,16 +310,15 @@ export async function createTransaction(input: CreateTransactionInput) {
   const uploadedFilePaths: string[] = [];
 
   try {
-    //insert transaction
     const { data: transaction, error: txError } = await supabase
       .from("transactions")
       .insert({
         user_id: user.id,
         purpose,
-        category_id: category_id || null,
-        note: note || null,
+        category_id,
+        note,
         transaction_date,
-        transaction_time: transaction_time ?? null,
+        transaction_time,
       })
       .select("id")
       .single();
@@ -433,7 +326,6 @@ export async function createTransaction(input: CreateTransactionInput) {
     if (txError) throw new Error(txError.message);
     createdTransactionId = transaction.id;
 
-    //insert entries
     const { error: entriesError } = await supabase
       .from("transaction_entries")
       .insert(
@@ -443,11 +335,9 @@ export async function createTransaction(input: CreateTransactionInput) {
           signed_amount: e.signed_amount,
         })),
       );
-
     if (entriesError) throw new Error(entriesError.message);
 
-    //insert attachments
-    if (attachments && attachments.length > 0) {
+    if (attachments.length > 0) {
       for (const [index, file] of attachments.entries()) {
         const ext = file.name.split(".").pop()?.toLowerCase() || "jpg";
         const safeFileName = `${createdTransactionId}-${Date.now()}-${index}.${ext}`;
@@ -466,7 +356,6 @@ export async function createTransaction(input: CreateTransactionInput) {
             transaction_id: createdTransactionId,
             image_path: filePath,
           });
-
         if (attachError) throw new Error(attachError.message);
       }
     }
@@ -480,15 +369,12 @@ export async function createTransaction(input: CreateTransactionInput) {
         .eq("id", createdTransactionId)
         .eq("user_id", user.id);
     }
-
     if (uploadedFilePaths.length > 0) {
       await supabase.storage.from("uploads").remove(uploadedFilePaths);
     }
-
     return { error: error.message || "Terjadi kesalahan" };
   }
 }
-
 //GET TRANSACTION BY ID
 export async function getTransactionById(id: string) {
   const supabase = await createClient();
@@ -558,38 +444,17 @@ export async function updateTransaction(
   const user = await requireUser();
   if (!user) redirect("/login");
 
-  // ── validation ──
-  if (input.note !== undefined && input.note.length > 300) {
-    return { error: "Keterangan maksimal 300 karakter" };
-  }
-
-  if (input.transaction_date !== undefined) {
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(input.transaction_date)) {
-      return { error: "Format tanggal tidak valid" };
+  const result = validateUpdateTransaction(input);
+  if (!result.valid) {
+    if (result.reason === "no_changes") {
+      return { error: "Tidak ada perubahan yang dikirim" };
     }
-    if (isNaN(Date.parse(input.transaction_date))) {
-      return { error: "Tanggal tidak valid" };
-    }
-  }
-
-  if (
-    input.transaction_time !== undefined &&
-    input.transaction_time !== null
-  ) {
-    // accept "HH:MM" or "HH:MM:SS"
-    if (!/^\d{2}:\d{2}(:\d{2})?$/.test(input.transaction_time)) {
-      return { error: "Format waktu tidak valid" };
-    }
+    return { error: getFirstTransactionError(result.errors) };
   }
 
   const { error } = await supabase
     .from("transactions")
-    .update({
-      note: input.note,
-      transaction_date: input.transaction_date,
-      transaction_time: input.transaction_time,
-      category_id: input.category_id,
-    })
+    .update(result.data)
     .eq("id", id)
     .eq("user_id", user.id);
 

@@ -3,7 +3,6 @@ import type { ReactNode } from "react";
 import { FaMoneyBillWave, FaWallet } from "react-icons/fa";
 import { formatRupiah } from "./common.util";
 
-// ---------- Labels & badges ----------
 export const typeLabels: Record<string, string> = {
   cash: "Cash",
   cashless: "Cashless",
@@ -44,14 +43,3 @@ export const formatCurrentBalance = (current: number, initial: number) => {
   }
   return <span className="font-semibold">{formatted}</span>;
 };
-
-// ---------- Account interface ----------
-export interface Account {
-  id: string;
-  name: string;
-  type: "cash" | "cashless";
-  initial_balance: number;
-  current_balance: number;
-  created_at: string;
-}
-

@@ -1,7 +1,7 @@
 "use server";
 
-import { createClient } from "@/lib/supabase/server";
 import { requireUser } from "./auth.service";
+import { createClient } from "@/lib/supabase/server";
 
 export type TransactionForCashFlow = {
   purpose: string;

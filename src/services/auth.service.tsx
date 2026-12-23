@@ -1,8 +1,8 @@
 "use server";
 
-import { createClient } from "@/lib/supabase/server";
 import { redirect } from "next/navigation";
 import { cache } from "react";
+import { createClient } from "@/lib/supabase/server";
 
 //LOGOUT
 export async function logout() {

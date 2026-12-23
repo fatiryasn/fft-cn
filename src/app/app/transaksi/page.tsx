@@ -14,11 +14,6 @@ import {
 } from "react-icons/fa";
 import { FaArrowTrendDown, FaArrowTrendUp } from "react-icons/fa6";
 
-import {
-  type TransactionFilters,
-  type Transaction,
-  DEFAULT_TRANSACTION_FILTERS,
-} from "@/types/transaction";
 
 import {
   getTransactions,
@@ -26,6 +21,11 @@ import {
   getTransactionsPeriodic,
 } from "@/services/transaction.service";
 
+import {
+  type TransactionFilters,
+  type Transaction,
+  DEFAULT_TRANSACTION_FILTERS,
+} from "@/lib/types/transaction.type";
 import { formatRupiah, formatDate } from "@/lib/utils/common.util";
 import {
   amountColorClass,

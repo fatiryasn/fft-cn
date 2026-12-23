@@ -1,39 +1,23 @@
 "use server";
 
-import { createClient } from "@/lib/supabase/server";
 import { redirect } from "next/navigation";
 import { requireUser } from "./auth.service";
+import { createClient } from "@/lib/supabase/server";
 import { RECOMMENDED_CATEGORIES } from "@/lib/constants/recommended-categories";
-
-//INTERFACES
-export interface Category {
-  id: string;
-  user_id: string;
-  name: string;
-  type: "income" | "expense";
-  description: string | null;
-  created_at: string;
-  updated_at?: string;
-}
-interface GetCategoriesParams {
-  search?: string;
-  type?: string;
-  page?: number;
-  itemsPerPage?: number;
-}
-interface CreateCategoryInput {
-  name: string;
-  type: "income" | "expense";
-  description?: string;
-}
-interface UpdateCategoryInput {
-  name?: string;
-  type?: "income" | "expense";
-  description?: string;
-}
+import {
+  validateCreateCategory,
+  validateUpdateCategory,
+  getFirstCategoryError,
+} from "@/lib/validations/category.validation";
+import type {
+  Category,
+  CreateCategoryInput,
+  GetCategoryParams,
+  UpdateCategoryInput,
+} from "@/lib/types/category.type";
 
 //GET CATEGORIES
-export async function getCategories(params: GetCategoriesParams) {
+export async function getCategories(params: GetCategoryParams) {
   const supabase = await createClient();
   const user = await requireUser();
   if (!user) redirect("/login");
@@ -92,30 +76,22 @@ export async function createCategory(input: CreateCategoryInput) {
   const user = await requireUser();
   if (!user) redirect("/login");
 
-  const { name, type, description } = input;
+  const { valid, errors } = validateCreateCategory(input);
+  if (!valid) return { error: getFirstCategoryError(errors) };
 
-  if (!name || name.length < 3 || name.length > 100) {
-    return { error: "Nama kategori harus 3-100 karakter" };
-  }
-  if (type !== "income" && type !== "expense") {
-    return { error: "Tipe kategori tidak valid" };
-  }
-  if (description && description.length > 300) {
-    return { error: "Deskripsi maksimal 300 karakter" };
-  }
+  const trimmedName = input.name.trim();
+  const trimmedDescription = input.description?.trim() || null;
 
   const { error } = await supabase.from("categories").insert({
-    name,
-    type,
-    description: description || null,
+    name: trimmedName,
+    type: input.type,
+    description: trimmedDescription,
     user_id: user.id,
   });
 
-  if (error) {
-    return { error: error.message };
-  }
+  if (error) return { error: error.message };
 
-  return { success: true, name };
+  return { success: true, name: trimmedName };
 }
 
 //CREATE RECOMMENDED CATEGORIES
@@ -140,11 +116,21 @@ export async function createRecommendedCategories() {
     };
   }
 
+  // Defensive: validate the constant catalogue too, so bad data in
+  // recommended-categories.ts doesn't slip into the DB.
+  const invalid = RECOMMENDED_CATEGORIES.find((c) => {
+    const { valid } = validateCreateCategory(c);
+    return !valid;
+  });
+  if (invalid) {
+    return { error: `Data kategori rekomendasi tidak valid: ${invalid.name}` };
+  }
+
   const payload = RECOMMENDED_CATEGORIES.map((c) => ({
     user_id: user.id,
-    name: c.name,
+    name: c.name.trim(),
     type: c.type,
-    description: c.description,
+    description: c.description?.trim() || null,
   }));
 
   const { error: insertError } = await supabase
@@ -179,23 +165,21 @@ export async function updateCategory(id: string, input: UpdateCategoryInput) {
   const user = await requireUser();
   if (!user) redirect("/login");
 
-  // Validate at least one field to update
-  if (!input.name && !input.type && input.description === undefined) {
-    return { error: "Tidak ada perubahan yang dikirim" };
-  }
-  if (input.name !== undefined && (input.name.length < 3 || input.name.length > 100)) {
-    return { error: "Nama kategori harus 3-100 karakter" };
-  }
-  if (input.type !== undefined && input.type !== "income" && input.type !== "expense") {
-    return { error: "Tipe kategori tidak valid" };
-  }
-  if (input.description !== undefined && input.description.length > 300) {
-    return { error: "Deskripsi maksimal 300 karakter" };
+  const { valid, errors, hasChanges } = validateUpdateCategory(input);
+  if (!hasChanges) return { error: "Tidak ada perubahan yang dikirim" };
+  if (!valid) return { error: getFirstCategoryError(errors) };
+
+  // Build the update payload with trimmed strings.
+  const payload: Record<string, unknown> = {};
+  if (input.name !== undefined) payload.name = input.name.trim();
+  if (input.type !== undefined) payload.type = input.type;
+  if (input.description !== undefined) {
+    payload.description = input.description.trim() || null;
   }
 
   const { error } = await supabase
     .from("categories")
-    .update({ ...input })
+    .update(payload)
     .eq("id", id)
     .eq("user_id", user.id);
 

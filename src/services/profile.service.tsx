@@ -1,8 +1,8 @@
 "use server";
 
-import { createClient } from "@/lib/supabase/server";
-import { requireUser } from "./auth.service";
 import { redirect } from "next/navigation";
+import { requireUser } from "./auth.service";
+import { createClient } from "@/lib/supabase/server";
 
 //UPDATE PROFILE
 const PHONE_REGEX = /^62\d{9,15}$/;

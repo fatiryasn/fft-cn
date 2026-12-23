@@ -8,7 +8,6 @@ import { FaArrowTrendUp, FaArrowTrendDown } from "react-icons/fa6";
 import {
   getCategories,
   getCategorySummary,
-  type Category,
 } from "@/services/category.service";
 import DataTable from "@/components/shared/DataTable";
 import Pagination from "@/components/shared/Pagination";
@@ -18,6 +17,7 @@ import {
   truncateDescription,
 } from "@/lib/utils/category.util";
 import { useRouter } from "next/navigation";
+import type { Category } from "@/lib/types/category.type";
 import { formatDate } from "@/lib/utils/common.util";
 import LoadingState from "@/components/shared/LoadingState";
 import ErrorState from "@/components/shared/ErrorState";

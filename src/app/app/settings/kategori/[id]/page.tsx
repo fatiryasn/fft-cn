@@ -17,12 +17,12 @@ import {
   getCategoryById,
   updateCategory,
   deleteCategory,
-  type Category,
 } from "@/services/category.service";
-import Spinner from "@/components/shared/Spinner";
+import type { Category } from "@/lib/types/category.type";
 import { getCategoryTypeBadge } from "@/lib/utils/category.util";
 import { formatDate } from "@/lib/utils/common.util";
 import { useTitle } from "@/context/TitleContext";
+import Spinner from "@/components/shared/Spinner";
 import LoadingState from "@/components/shared/LoadingState";
 import FieldError from "@/components/shared/FieldError";
 

@@ -6,7 +6,7 @@ import { FaTimes } from "react-icons/fa";
 import {
   type TransactionFilters,
   DEFAULT_TRANSACTION_FILTERS,
-} from "@/types/transaction";
+} from "@/lib/types/transaction.type"
 import { purposeLabels } from "@/lib/utils/transaction.util";
 import { formatDate } from "@/lib/utils/common.util";
 

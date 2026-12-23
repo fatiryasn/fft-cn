@@ -18,10 +18,10 @@ import Pagination from "@/components/shared/Pagination";
 import {
   typeLabels,
   getAccountTypeBadge,
-  type Account,
   formatCurrentBalance,
 } from "@/lib/utils/account.util";
 import { formatDate, formatRupiah } from "@/lib/utils/common.util";
+import type { Account } from "@/lib/types/account.type";
 import { useRouter } from "next/navigation";
 import LoadingState from "@/components/shared/LoadingState";
 import ErrorState from "@/components/shared/ErrorState";
