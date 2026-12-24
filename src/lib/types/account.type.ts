@@ -1,4 +1,5 @@
 import type { BaseEntity } from "./common.type";
+import type { TransactionPurpose } from "./transaction.type";
 
 export type AccountType = "cash" | "cashless";
 
@@ -37,6 +38,23 @@ export interface AccountFormErrors {
   name?: string;
   type?: string;
   initial_balance?: string;
+}
+
+/** Account transaction history */
+export interface AccountTransaction {
+  transaction_id: string;
+  code: string;
+  purpose: TransactionPurpose;
+  note: string | null;
+  signed_amount: number;
+  transaction_date: string;
+  transaction_time: string | null;
+  created_at: string;
+}
+export interface GetAccountTransactionsParams {
+  accountId: string;
+  page?: number;
+  itemsPerPage?: number;
 }
 
 /*

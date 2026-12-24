@@ -10,8 +10,10 @@ import {
 } from "@/lib/validations/account.validation";
 import type {
   Account,
+  AccountTransaction,
   CreateAccountInput,
   GetAccountParams,
+  GetAccountTransactionsParams,
   UpdateAccountInput,
 } from "@/lib/types/account.type";
 
@@ -110,6 +112,53 @@ export async function getAccountById(id: string) {
 
   if (error) return { error: error.message };
   return { account: data as Account };
+}
+
+// GET ACCOUNT TRANSACTIONS
+export async function getAccountTransactions(
+  params: GetAccountTransactionsParams,
+) {
+  const supabase = await createClient();
+  const user = await requireUser();
+  if (!user) redirect("/login");
+
+  const { accountId, page = 1, itemsPerPage = 10 } = params;
+
+  const from = (page - 1) * itemsPerPage;
+  const to = from + itemsPerPage - 1;
+
+  const { data, count, error } = await supabase
+    .from("transactions")
+    .select(
+      `
+        id, code, purpose, note, transaction_date, transaction_time, created_at,
+        transaction_entries!inner ( id, signed_amount, account_id )
+      `,
+      { count: "exact" },
+    )
+    .eq("user_id", user.id)
+    .eq("transaction_entries.account_id", accountId)
+    .order("transaction_date", { ascending: false })
+    .order("created_at", { ascending: false })
+    .range(from, to);
+
+  if (error) return { error: error.message };
+
+  const transactions: AccountTransaction[] = (data || []).map((t: any) => ({
+    transaction_id: t.id,
+    code: t.code,
+    purpose: t.purpose,
+    note: t.note,
+    signed_amount: (t.transaction_entries || []).reduce(
+      (sum: number, e: any) => sum + (e.signed_amount || 0),
+      0,
+    ),
+    transaction_date: t.transaction_date,
+    transaction_time: t.transaction_time,
+    created_at: t.created_at,
+  }));
+
+  return { transactions, totalCount: count ?? 0 };
 }
 
 //UPDATE ACCOUNT
