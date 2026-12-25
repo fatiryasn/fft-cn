@@ -7,7 +7,6 @@ import { FaFilter, FaPlus, FaSearch, FaTable, FaTh } from "react-icons/fa";
 import { FaArrowTrendUp, FaArrowTrendDown } from "react-icons/fa6";
 import {
   getCategories,
-  getCategorySummary,
 } from "@/services/category.service";
 import DataTable from "@/components/shared/DataTable";
 import Pagination from "@/components/shared/Pagination";
@@ -79,8 +78,6 @@ const Page = () => {
 
   const [categories, setCategories] = useState<Category[]>([]);
   const [totalCount, setTotalCount] = useState(0);
-  const [incomeCount, setIncomeCount] = useState(0);
-  const [expenseCount, setExpenseCount] = useState(0);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -111,15 +108,6 @@ const Page = () => {
     }
   }, [debouncedSearch, filterType, currentPage, limit]);
 
-  //FETCH SUMMARY
-  const fetchSummary = useCallback(async () => {
-    try {
-      const summary = await getCategorySummary();
-      setIncomeCount(summary.incomeCount);
-      setExpenseCount(summary.expenseCount);
-    } catch (e) {}
-  }, []);
-
   //EFFECTS
    useEffect(() => {
      const handleResize = () => {
@@ -135,9 +123,6 @@ const Page = () => {
      window.addEventListener("resize", handleResize);
      return () => window.removeEventListener("resize", handleResize);
    }, []);
-  useEffect(() => {
-    fetchSummary();
-  }, []);
   useEffect(() => {
     fetchCategories();
   }, [fetchCategories]);
@@ -163,37 +148,6 @@ const Page = () => {
 
   return (
     <div className="mx-auto space-y-6">
-      {/* SUMMARY */}
-      <div className="grid grid-cols-2 gap-2">
-        <div className="bg-surface border border-gray-200 shadow rounded-xl p-3 sm:p-5">
-          <div className="flex items-center gap-2 mb-2">
-            <div className="bg-green-100 p-2 rounded-lg">
-              <FaArrowTrendUp className="text-green-600 text-xs md:text-sm" />
-            </div>
-            <span className="text-xs md:text-sm font-medium tracking-wide">
-              Kategori Pemasukan
-            </span>
-          </div>
-          <p className="text-base md:text-xl lg:text-2xl font-bold">
-            {incomeCount} Kategori
-          </p>
-        </div>
-
-        <div className="bg-surface border border-gray-200 shadow rounded-xl p-3 sm:p-5">
-          <div className="flex items-center gap-2 mb-2">
-            <div className="bg-red-100 p-2 rounded-lg">
-              <FaArrowTrendDown className="text-red-600 text-xs md:text-sm" />
-            </div>
-            <span className="text-xs md:text-sm font-medium tracking-wide">
-              Kategori Pengeluaran
-            </span>
-          </div>
-          <p className="text-base md:text-xl lg:text-2xl font-bold">
-            {expenseCount} Kategori
-          </p>
-        </div>
-      </div>
-
       {/* TOOLBAR */}
       <div className="flex flex-wrap gap-3">
         {/* Filter */}

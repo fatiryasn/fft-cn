@@ -45,31 +45,6 @@ export async function getCategories(params: GetCategoryParams) {
   };
 }
 
-//GET CATEGORY SUMMARY
-export async function getCategorySummary() {
-  const supabase = await createClient();
-  const user = await requireUser();
-  if (!user) redirect("/login");
-
-  const [incomeResult, expenseResult] = await Promise.all([
-    supabase
-      .from("categories")
-      .select("*", { count: "exact", head: true })
-      .eq("user_id", user.id)
-      .eq("type", "income"),
-    supabase
-      .from("categories")
-      .select("*", { count: "exact", head: true })
-      .eq("user_id", user.id)
-      .eq("type", "expense"),
-  ]);
-
-  return {
-    incomeCount: incomeResult.count ?? 0,
-    expenseCount: expenseResult.count ?? 0,
-  };
-}
-
 //CREATE CATEGORY
 export async function createCategory(input: CreateCategoryInput) {
   const supabase = await createClient();

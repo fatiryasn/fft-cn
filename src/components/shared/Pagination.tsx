@@ -21,7 +21,7 @@ export default function Pagination({
   totalItems,
   limit,
   onLimitChange,
-  limitOptions = [5, 10, 15, 30], // default options
+  limitOptions = [5, 10, 15, 30],
   variant = "admin",
 }: PaginationProps) {
   if (totalItems === 0) return null;
@@ -32,15 +32,15 @@ export default function Pagination({
     startItem === endItem ? endItem : `${startItem}-${endItem}`;
 
   return (
-    <div className="flex flex-col sm:flex-row items-center justify-between gap-4 p-4 border-t border-gray-200 ">
+    <div className="flex items-center justify-between gap-2 p-4 border-t border-gray-200 ">
       {/* LEFT */}
       {variant === "admin" ? (
         <div className="flex items-center gap-2 text-xs md:text-sm text-gray-600">
-          <span>Tampilkan</span>
+          <span className="hidden sm:block">Tampilkan</span>
           <select
             value={limit}
             onChange={(e) => onLimitChange?.(Number(e.target.value))}
-            className="border border-gray-300 rounded-md py-1 pl-2 pr-7 text-xs md:text-sm focus:ring-2 focus:ring-secondary/20 focus:border-secondary outline-none bg-white"
+            className="border border-gray-300 rounded-md py-1 pl-2 pr-2 md:pr-7 text-xs md:text-sm focus:ring-2 focus:ring-secondary/20 focus:border-secondary outline-none bg-white"
           >
             {limitOptions.map((opt) => (
               <option key={opt} value={opt}>

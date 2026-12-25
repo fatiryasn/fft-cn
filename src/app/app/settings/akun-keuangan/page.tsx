@@ -5,14 +5,13 @@ import { useEffect, useState, useCallback } from "react";
 import Link from "next/link";
 import {
   FaFilter,
-  FaMoneyBillWave,
   FaPlus,
   FaSearch,
   FaTable,
   FaTh,
 } from "react-icons/fa";
 import { FaWallet } from "react-icons/fa6";
-import { getAccounts, getAccountSummary } from "@/services/account.service";
+import { getAccounts } from "@/services/account.service";
 import DataTable from "@/components/shared/DataTable";
 import Pagination from "@/components/shared/Pagination";
 import {
@@ -93,8 +92,6 @@ const Page = () => {
 
   const [accounts, setAccounts] = useState<Account[]>([]);
   const [totalCount, setTotalCount] = useState(0);
-  const [cashCount, setCashCount] = useState(0);
-  const [cashlessCount, setCashlessCount] = useState(0);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -125,14 +122,6 @@ const Page = () => {
     }
   }, [debouncedSearch, filterType, currentPage, limit]);
 
-  //FETCH SUMMARY
-  const fetchSummary = useCallback(async () => {
-    try {
-      const summary = await getAccountSummary();
-      setCashCount(summary.cashCount);
-      setCashlessCount(summary.cashlessCount);
-    } catch (e) {}
-  }, []);
 
   //EFFECTS
   useEffect(() => {
@@ -150,9 +139,6 @@ const Page = () => {
     return () => window.removeEventListener("resize", handleResize);
   }, []);
 
-  useEffect(() => {
-    fetchSummary();
-  }, []);
   useEffect(() => {
     fetchAccounts();
   }, [fetchAccounts]);
@@ -177,37 +163,6 @@ const Page = () => {
 
   return (
     <div className="mx-auto space-y-6">
-      {/* CARDS */}
-      <div className="grid grid-cols-2 gap-2">
-        <div className="bg-surface border border-gray-200 shadow rounded-xl p-3 sm:p-5">
-          <div className="flex items-center gap-2 mb-2">
-            <div className="bg-green-100 p-2 rounded-lg">
-              <FaMoneyBillWave className="text-green-600 text-xs md:text-sm" />
-            </div>
-            <span className="text-xs md:text-sm font-medium tracking-wide">
-              Akun Cash
-            </span>
-          </div>
-          <p className="text-base md:text-xl lg:text-2xl font-bold">
-            {cashCount} Akun
-          </p>
-        </div>
-
-        <div className="bg-surface border border-gray-200 shadow rounded-xl p-3 sm:p-5">
-          <div className="flex items-center gap-2 mb-2">
-            <div className="bg-blue-100 p-2 rounded-lg">
-              <FaWallet className="text-blue-600 text-xs md:text-sm" />
-            </div>
-            <span className="text-xs md:text-sm font-medium tracking-wide">
-              Akun Cashless
-            </span>
-          </div>
-          <p className="text-base md:text-xl lg:text-2xl font-bold">
-            {cashlessCount} Akun
-          </p>
-        </div>
-      </div>
-
       {/* TOOLBAR */}
       <div className="flex flex-wrap gap-3">
         {/* Filter */}

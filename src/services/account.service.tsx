@@ -70,33 +70,6 @@ export async function getAccounts(params: GetAccountParams) {
   };
 }
 
-//GET SUMMARY
-export async function getAccountSummary() {
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  if (!user) redirect("/login");
-
-  const [cashResult, cashlessResult] = await Promise.all([
-    supabase
-      .from("accounts")
-      .select("*", { count: "exact", head: true })
-      .eq("user_id", user.id)
-      .eq("type", "cash"),
-    supabase
-      .from("accounts")
-      .select("*", { count: "exact", head: true })
-      .eq("user_id", user.id)
-      .eq("type", "cashless"),
-  ]);
-
-  return {
-    cashCount: cashResult.count ?? 0,
-    cashlessCount: cashlessResult.count ?? 0,
-  };
-}
-
 //GET ACCOUNT BY ID
 export async function getAccountById(id: string) {
   const supabase = await createClient();
