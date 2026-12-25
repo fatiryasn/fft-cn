@@ -11,15 +11,13 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
   const closeMobileSidebar = () => setMobileSidebarOpen(false);
 
   return (
-    <div className="flex h-screen overflow-hidden">
+    <div className="flex h-dvh overflow-hidden">
       <AppSidebar
         mobileOpen={mobileSidebarOpen}
         onMobileClose={closeMobileSidebar}
       />
-      <div className="flex-1 min-w-0 overflow-y-auto">
-        <div className="sticky top-0 z-20">
-          <AppNavbar onMenuToggle={toggleMobileSidebar} />
-        </div>
+      <div className="flex-1 min-w-0 overflow-y-auto [scrollbar-gutter:stable]">
+        <AppNavbar onMenuToggle={toggleMobileSidebar} />
         <main className="py-5 lg:pt-0 px-3 sm:px-5 pb-20">{children}</main>
       </div>
     </div>
