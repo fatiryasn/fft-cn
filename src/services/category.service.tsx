@@ -177,3 +177,21 @@ export async function deleteCategory(id: string) {
   if (error) return { error: error.message };
   return { success: true };
 }
+
+// HAS ANY CATEGORY
+export async function hasAnyCategory(): Promise<boolean> {
+  const supabase = await createClient();
+  const user = await requireUser();
+  if (!user) redirect("/login");
+
+  const { count, error } = await supabase
+    .from("categories")
+    .select("*", { count: "exact", head: true })
+    .eq("user_id", user.id);
+
+  if (error) {
+    return false;
+  }
+
+  return (count ?? 0) > 0;
+}

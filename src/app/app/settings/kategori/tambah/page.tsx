@@ -1,9 +1,8 @@
-import { getCategorySummary } from "@/services/category.service";
+import { hasAnyCategory } from "@/services/category.service";
 import AddCategoryForm from "./_components/AddCategoryForm";
 
 export default async function TambahKategoriPage() {
-  const { incomeCount, expenseCount } = await getCategorySummary();
-  const hasAnyCategory = incomeCount + expenseCount > 0;
+  const hasAny = await hasAnyCategory();
 
-  return <AddCategoryForm hasAnyCategory={hasAnyCategory} />;
+  return <AddCategoryForm hasAnyCategory={hasAny} />;
 }
